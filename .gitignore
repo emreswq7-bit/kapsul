@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+kapsul.log
+ayarlar.json
+dist/
+build/
+*.spec
