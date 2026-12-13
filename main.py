@@ -275,6 +275,56 @@ class IkonDugme(QAbstractButton):
             p.drawArc(QRectF(cx - 6.5, cy - 7.5, 15, 15), -50 * 16, 100 * 16)
 
 
+class EkolayzirCubuklari(QWidget):
+    """Müzik çalarken oynayan minik çubuklar (ilerleme satırında ve şarkı bildiriminde)."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(18, 16)
+        self.caliyor = False
+        self.etkin = True
+        self._faz = 0.0
+        self._zaman = QTimer(self)
+        self._zaman.timeout.connect(self._adim)
+
+    def durum_ayarla(self, caliyor, etkin):
+        self.caliyor = caliyor
+        self.etkin = etkin
+        self.setVisible(etkin)   # kapalıyken yer de kaplamasın
+        self._durum()
+
+    def _durum(self):
+        aktif = self.etkin and self.caliyor and self.isVisible()
+        if aktif and not self._zaman.isActive():
+            self._zaman.start(80)
+        elif not aktif and self._zaman.isActive():
+            self._zaman.stop()
+        self.update()
+
+    def showEvent(self, e):
+        self._durum()
+        super().showEvent(e)
+
+    def hideEvent(self, e):
+        self._durum()
+        super().hideEvent(e)
+
+    def _adim(self):
+        self._faz += 0.45
+        self.update()
+
+    def paintEvent(self, e):
+        if not self.etkin:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(255, 255, 255, 225))
+        for i in range(3):
+            yuk = 4 + 10 * (0.5 + 0.5 * math.sin(self._faz + i * 1.9)) if self.caliyor else 4
+            p.drawRoundedRect(QRectF(2 + i * 6, 15 - yuk, 4, yuk), 2, 2)
+
+
 class KapakEtiketi(QWidget):
     """Albüm kapağı: değişirken yumuşakça geçer, çalarken küçük ekolayzır çubukları gösterebilir."""
 
@@ -289,6 +339,7 @@ class KapakEtiketi(QWidget):
         self._oran = 1.0
         self.ekolayzir = False
         self.caliyor = False
+        self.eslikciler = []
         self._faz = 0.0
 
         self._gecis = QVariantAnimation(self)
@@ -340,9 +391,9 @@ class KapakEtiketi(QWidget):
         self.update()
 
     def durum_ayarla(self, caliyor, ekolayzir):
-        self.caliyor = caliyor
-        self.ekolayzir = ekolayzir
-        self._eq_durum()
+        # Çubuklar artık kapağın üstünde değil; ilerleme satırındaki ve bildirimdeki çubuklara iletilir
+        for c in self.eslikciler:
+            c.durum_ayarla(caliyor, ekolayzir)
 
     def _eq_durum(self):
         # Çubuklar sadece görünürken ve müzik çalarken hareket eder; aksi halde zamanlayıcı durur.
@@ -855,6 +906,7 @@ class Kapsul(QWidget):
 
         self._tam_olustur()
         self._toast_olustur()
+        self.kapak_buyuk.eslikciler = [self.eq_ilerleme, self.eq_toast]
         self.tam.hide()
         self.toast.hide()
 
@@ -935,6 +987,8 @@ class Kapsul(QWidget):
         self.konum_cubugu.setEnabled(False)
         self.konum_cubugu.sliderReleased.connect(self.konum_birakildi)
         self.konum_cubugu.valueChanged.connect(self.konum_degisti)
+        self.eq_ilerleme = EkolayzirCubuklari()
+        ilerleme.addWidget(self.eq_ilerleme)
         ilerleme.addWidget(self.sure_sol)
         ilerleme.addWidget(self.konum_cubugu, 1)
         ilerleme.addWidget(self.sure_sag)
@@ -1022,6 +1076,8 @@ class Kapsul(QWidget):
         t.addWidget(self.toast_sanatci)
         t.addStretch()
         h.addLayout(t, 1)
+        self.eq_toast = EkolayzirCubuklari()
+        h.addWidget(self.eq_toast, 0, Qt.AlignVCenter)
 
     # ------------------------------------------------------------ çizim
     def paintEvent(self, e):
@@ -1510,8 +1566,8 @@ class Kapsul(QWidget):
         genislik = 220 if self.dikey else 240
         self._yaz(self.baslik, self._baslik_txt, genislik)
         self._yaz(self.sanatci, self._sanatci_txt, genislik)
-        self._yaz(self.toast_baslik, self._baslik_txt, 215)
-        self._yaz(self.toast_sanatci, self._sanatci_txt, 215)
+        self._yaz(self.toast_baslik, self._baslik_txt, 190)
+        self._yaz(self.toast_sanatci, self._sanatci_txt, 190)
 
     def _tam_boyutla(self):
         """Kapsül yan kenardaysa panel dar ve uzun olur (kapak üstte, her şey alt alta)."""
